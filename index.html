@@ -23,7 +23,7 @@
   #l * {color: #34ff66; font-weight: bold; /*border-radius: 4px; background-color: black; padding: 1px 10px;*/}
   #routine {margin-left: 180px; accent-color: white; display: none;}
   br:before { content: "\A"; white-space: pre-line }
-  input[type="button"] {display: none;}
+  #imagePaste {display: inline-block; color: black; border-radius: 4px; border-width: 1px; outline: none;}
 </style>
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-HNZ19T8QWF"></script>
@@ -38,9 +38,9 @@
 <body onload="setTimeout( () => { window.scrollTo(0, 0) }, 100)">
   <div id="container">
     <div id="menu">
-      <input type="button" id="imagePaste" value="Paste Clipboard" />
       <input type="file" id="imageInput" accept="image/*"><br>
       <label id="label"><span id=l><b>New<i>!</i></b></span>&nbsp; Paste image (Ctrl-V or Shift-Insert)</label>
+      <input type="button" id="imagePaste" value="Paste Clipboard" />
       <input type="checkbox" id="routine" checked>
       <p id="sumResult"></p>
       <img id="warning" src="warning2.jpg">
@@ -86,32 +86,64 @@ function clipImage(img){
   );
 }
 
-// function to load and draw an image onto the canvas from a paste event
-document.onpaste = function(event) {
+function processImage(file) {
   imageInput.value = '';
   sumResult.innerHTML = '&nbsp;';
   document.getElementById('warning').style.display = 'inline';
   context.clearRect(0, 0, canvas.width, canvas.height);
 
-  const item = event.clipboardData.items[0];
-  if (item.type.indexOf("image") === 0) {
-
+  if (file && file.type.indexOf("image") === 0) {
     const reader = new FileReader();
+
     reader.onload = function(e) {
-
       const img = new Image();
+
       img.onload = function() {
-
         clipImage(img);
-
-        // init
         imageInput.classList.add('yellow-text');
         document.getElementById('warning').style.display = 'none';
         initLockData();
       };
+
       img.src = e.target.result;
     };
-    reader.readAsDataURL(item.getAsFile());
+
+    reader.readAsDataURL(file);
+  }
+}
+
+// Desktop: Ctrl-V / Shift-Insert
+document.onpaste = function(event) {
+  const items = event.clipboardData?.items;
+  if (!items) return;
+
+  for (const item of items) {
+    if (item.type.indexOf("image") === 0) {
+      processImage(item.getAsFile());
+      return;
+    }
+  }
+};
+
+// Mobile: tap "Paste Clipboard"
+imagePaste.onclick = async function() {
+  try {
+    const items = await navigator.clipboard.read();
+
+    for (const item of items) {
+      const imageType = item.types.find(type => type.indexOf("image/") === 0);
+
+      if (imageType) {
+        const blob = await item.getType(imageType);
+        processImage(blob);
+        return;
+      }
+    }
+
+    alert('No image found in clipboard.');
+  } catch (err) {
+    console.error('Clipboard read failed:', err);
+    alert('Unable to read the clipboard. Make sure the page is using HTTPS and allow clipboard access if prompted.');
   }
 };
 

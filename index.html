@@ -38,7 +38,8 @@
 <body onload="setTimeout( () => { window.scrollTo(0, 0) }, 100)">
   <div id="container">
     <div id="menu">
-      <input type="file" id="imageInput" accept="image/*"><br>
+      <input type="file" id="imageInput" accept="image/*">
+      <a href="https://github.com/shirha/digipick/tree/main/safe" target="_blank" style="margin-left: 90px;"><img src="i/link.png" style="height:16px;"></a><br>
       <label id="label"><span id=l><b>New<i>!</i></b></span>&nbsp; Paste image (Ctrl-V or Shift-Insert)</label>
       <input type="button" id="imagePaste" value="Paste Clipboard" />
       <input type="checkbox" id="routine" checked>
@@ -448,29 +449,29 @@ function initLockData() {
     //   console.log(err);
     // }
 
-  }else{
+  // }else{
 
-    pickEntrys = [...new Array(pickRings.length)].map(() => []);
-    for(let pick = 0; pick < pickRings.length; pick++){
-      const currentPickRing = pickRings[pick];
-      for(let lock = 0; lock < lockRings.length; lock++){
-        for(let rotate = 0; rotate < 16; rotate++){
-          const currentLockRing = lockRings[lock];
-          const rotatePickRing  = currentPickRing.map(key => (key + rotate) % 16);
-          if(rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))){
-            pickEntrys[pick].push({lock, pick, rotate, key: rotatePickRing});
-    } } } }
+  //   pickEntrys = [...new Array(pickRings.length)].map(() => []);
+  //   for(let pick = 0; pick < pickRings.length; pick++){
+  //     const currentPickRing = pickRings[pick];
+  //     for(let lock = 0; lock < lockRings.length; lock++){
+  //       for(let rotate = 0; rotate < 16; rotate++){
+  //         const currentLockRing = lockRings[lock];
+  //         const rotatePickRing  = currentPickRing.map(key => (key + rotate) % 16);
+  //         if(rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))){
+  //           pickEntrys[pick].push({lock, pick, rotate, key: rotatePickRing});
+  //   } } } }
 
-    console.log('\npickEntrys:',JSON.stringify(pickEntrys.map(e => e.length)));
-    for(let i = 0; i < pickEntrys.length; i++){
-      console.log(`  ${JSON.stringify(pickEntrys[i])},`);
-    }
+  //   console.log('\npickEntrys:',JSON.stringify(pickEntrys.map(e => e.length)));
+  //   for(let i = 0; i < pickEntrys.length; i++){
+  //     console.log(`  ${JSON.stringify(pickEntrys[i])},`);
+  //   }
 
-    try {
-      solveLock2(0);
-    } catch(err){
-      console.log(err);
-    }
+  //   try {
+  //     solveLock2(0);
+  //   } catch(err){
+  //     console.log(err);
+  //   }
   }
 
   let elapsed = (performance.now() - startTime).toFixed(1);
@@ -511,78 +512,78 @@ function initLockData() {
     drawCircles(pt.x, pt.y, radius, context, digiPicks, pick));
 }
 
-function solveLock2(pickIndex) { count++;
-  const currentPickEntry = pickEntrys[pickIndex];
+// function solveLock2(pickIndex) { count++;
+//   const currentPickEntry = pickEntrys[pickIndex];
 
-  for (let i = 0; i < currentPickEntry.length; i++) {
-    const entry = currentPickEntry[i];
-    const currentLockRing = lockRings[entry.lock];
+//   for (let i = 0; i < currentPickEntry.length; i++) {
+//     const entry = currentPickEntry[i];
+//     const currentLockRing = lockRings[entry.lock];
 
-    if(entry.key.every(key => currentLockRing.includes(key))){
-      lockRings[entry.lock] = currentLockRing.filter(slot => !entry.key.includes(slot));
+//     if(entry.key.every(key => currentLockRing.includes(key))){
+//       lockRings[entry.lock] = currentLockRing.filter(slot => !entry.key.includes(slot));
 
-      console.log(` Used pick ${pickIndex} rotate ${entry.rotate} to unlock ring ${entry.lock} with keys ${entry.key} lock ${JSON.stringify(lockRings)}`);
-      solution.push(entry);
+//       console.log(` Used pick ${pickIndex} rotate ${entry.rotate} to unlock ring ${entry.lock} with keys ${entry.key} lock ${JSON.stringify(lockRings)}`);
+//       solution.push(entry);
 
-      if(lockRings.every(ring => ring.length === 0)){
-        console.log(JSON.stringify({solution}));
-        throw `Lock open!`;
-      }
+//       if(lockRings.every(ring => ring.length === 0)){
+//         console.log(JSON.stringify({solution}));
+//         throw `Lock open!`;
+//       }
 
-      if(pickIndex + 1 < pickEntrys.length){
-        solveLock2(pickIndex + 1);
-      }
-      // Undo the pick to try other combinations
-      lockRings[entry.lock] = lockRings[entry.lock].concat(entry.key);
+//       if(pickIndex + 1 < pickEntrys.length){
+//         solveLock2(pickIndex + 1);
+//       }
+//       // Undo the pick to try other combinations
+//       lockRings[entry.lock] = lockRings[entry.lock].concat(entry.key);
 
-      console.log(`*Undo pick ${pickIndex} rotate ${entry.rotate} to unlock ring ${entry.lock} with keys ${entry.key} lock ${JSON.stringify(lockRings)}`);
-      solution.pop();
-    }
-  }
-  if(pickIndex + 1 < pickEntrys.length){
-    solveLock2(pickIndex + 1);
-  }
-}
+//       console.log(`*Undo pick ${pickIndex} rotate ${entry.rotate} to unlock ring ${entry.lock} with keys ${entry.key} lock ${JSON.stringify(lockRings)}`);
+//       solution.pop();
+//     }
+//   }
+//   if(pickIndex + 1 < pickEntrys.length){
+//     solveLock2(pickIndex + 1);
+//   }
+// }
 
-function solveLock(pickIndex, rotateIndex) { count++;
-  const currentPickRing = pickRings[pickIndex];
+// function solveLock(pickIndex, rotateIndex) { count++;
+//   const currentPickRing = pickRings[pickIndex];
 
-  for (let i = 0; i < lockRings.length; i++) {
-    const currentLockRing = lockRings[i];
-    const rotatePickRing  = currentPickRing.map(key => (key + rotateIndex) % 16);
-    // console.log(`lock= ${i}, pick= ${pickIndex}, rotate= ${rotateIndex} [${rotatePickRing}]`);
+//   for (let i = 0; i < lockRings.length; i++) {
+//     const currentLockRing = lockRings[i];
+//     const rotatePickRing  = currentPickRing.map(key => (key + rotateIndex) % 16);
+//     // console.log(`lock= ${i}, pick= ${pickIndex}, rotate= ${rotateIndex} [${rotatePickRing}]`);
 
-    if(rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))){
-      lockRings[i] = currentLockRing.filter(key => !rotatePickRing.includes(key));
+//     if(rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))){
+//       lockRings[i] = currentLockRing.filter(key => !rotatePickRing.includes(key));
 
-      console.log(` Used pick ${pickIndex} rotate ${rotateIndex} to unlock ring ${i} with keys ${rotatePickRing} lock ${JSON.stringify(lockRings)}`);
-      solution.push({lock:i, pick:pickIndex, rotate:rotateIndex, key:rotatePickRing});
+//       console.log(` Used pick ${pickIndex} rotate ${rotateIndex} to unlock ring ${i} with keys ${rotatePickRing} lock ${JSON.stringify(lockRings)}`);
+//       solution.push({lock:i, pick:pickIndex, rotate:rotateIndex, key:rotatePickRing});
 
-      if(lockRings.every(ring => ring.length === 0)){
-        console.log(JSON.stringify({solution}));
-        throw `Lock open!`;
-      }
+//       if(lockRings.every(ring => ring.length === 0)){
+//         console.log(JSON.stringify({solution}));
+//         throw `Lock open!`;
+//       }
 
-      if(pickIndex + 1 < pickRings.length){
-        solveLock(pickIndex + 1, 0);  //<---
-      }
+//       if(pickIndex + 1 < pickRings.length){
+//         solveLock(pickIndex + 1, 0);  //<---
+//       }
 
-      // Undo the pick to try other combinations
-      lockRings[i] = lockRings[i].concat(rotatePickRing);
+//       // Undo the pick to try other combinations
+//       lockRings[i] = lockRings[i].concat(rotatePickRing);
 
-      console.log(`*Undo pick ${pickIndex} rotate ${rotateIndex} to unlock ring ${i} with keys ${rotatePickRing} lock ${JSON.stringify(lockRings)}`);
-      solution.pop();
-    }
-  }
+//       console.log(`*Undo pick ${pickIndex} rotate ${rotateIndex} to unlock ring ${i} with keys ${rotatePickRing} lock ${JSON.stringify(lockRings)}`);
+//       solution.pop();
+//     }
+//   }
 
-  if(rotateIndex + 1 < 16){
-    solveLock(pickIndex, rotateIndex + 1);
-  }else{
-    if(pickIndex + 1 < pickRings.length){
-      solveLock(pickIndex + 1, 0);
-    }
-  }
-}
+//   if(rotateIndex + 1 < 16){
+//     solveLock(pickIndex, rotateIndex + 1);
+//   }else{
+//     if(pickIndex + 1 < pickRings.length){
+//       solveLock(pickIndex + 1, 0);
+//     }
+//   }
+// }
 
 function findLargestDifference(numbers) {
   if (numbers.length < 2) {

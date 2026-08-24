@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <!--link rel="manifest" href="manifest.json"-->
+  <link rel="shortcut icon" type="image/png" href="favicon-512.png">
+  <title>Starfield Digipick Solver</title>
+<style>
+  @font-face {
+    font-family: Lora; 
+    src: url("Lora-Regular.ttf");}
+  body::-webkit-scrollbar {display: none;}
+  body {overflow-y: scroll; margin: 0; background: url("screenshot.jpg");}
+  input[type="file"]::file-selector-button {border-radius: 4px; border-width: 1px; /*margin-left: 10px;*/}
+  * {font-family: Lora; font-size: 18px; color: yellow;}
+  #container {position: relative;}
+  #menu {position: absolute; top: 50px; left: 50px; padding: 10px; background-color: black; border-radius: 4px;}
+  .black-text { color: black;}
+  .yellow-text { color: yellow;}
+  #w {color: #e1390c; padding: 1px 10px; font-weight: bold; border-radius: 4px; background-color: black;}
+  #l * {color: #34ff66; font-weight: bold; /*border-radius: 4px; background-color: black; padding: 1px 10px;*/}
+  #routine {margin-left: 180px; accent-color: white; display: none;}
+  br:before { content: "\A"; white-space: pre-line }
+  input[type="button"] {display: none;}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-HNZ19T8QWF"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-HNZ19T8QWF');
+</script>
+</head>
+<body onload="setTimeout( () => { window.scrollTo(0, 0) }, 100)">
+  <div id="container">
+    <div id="menu">
+      <input type="button" id="imagePaste" value="Paste Clipboard" />
+      <input type="file" id="imageInput" accept="image/*"><br>
+      <label id="label"><span id=l><b>New<i>!</i></b></span>&nbsp; Paste image (Ctrl-V or Shift-Insert)</label>
+      <input type="checkbox" id="routine" checked>
+      <p id="sumResult"></p>
+      <img id="warning" src="warning2.jpg">
+    </div>
+    <canvas id="myCanvas" width="1920" height="1080"></canvas>
+  </div>
+<script>
+const canvas = document.getElementById('myCanvas');
+const context = canvas.getContext('2d');
+const imagePaste = document.getElementById('imagePaste');
+const imageInput = document.getElementById('imageInput');
+const sumResult = document.getElementById('sumResult');
+const routine = document.getElementById('routine');
+
+function clipImage(img){
+  const aspectRatio = 16 / 9;
+  let desiredHeight = img.height, // e.g., 1440
+    desiredWidth = desiredHeight * aspectRatio, // Calculate the width to maintain 4:3 aspect ratio
+
+  // Calculate the xOffset to center the cropped area
+    xOffset = (img.width - desiredWidth) / 2,
+    yOffset = 0;
+
+  if(xOffset < 0){
+    console.log(`Unsupported aspectRatio 16:${(16*img.height/img.width).toFixed(1)}`);
+    desiredWidth = img.width;
+    desiredHeight = desiredWidth / aspectRatio;
+    xOffset = 0;
+    yOffset = (img.height - desiredHeight) / 2;
+  }
+  console.log(`xOffset=${xOffset}, yOffset=${yOffset}, desiredHeight=${desiredHeight}, desiredWidth=${desiredWidth}`);
+
+  // Draw the cropped image onto the canvas
+  context.drawImage(
+    img,
+    xOffset,  // sx: Start cropping at this x position
+    yOffset,        // sy: Start cropping at the top (y = 0)
+    desiredWidth,  // sWidth: The width of the cropped area
+    desiredHeight, // sHeight: The height of the cropped area
+    0, 0,          // dx, dy: Start drawing at the top-left corner of the canvas
+    canvas.width,   // dWidth: Draw to fit the entire canvas width
+    canvas.height   // dHeight: Draw to fit the entire canvas height
+  );
+}
+
+// function to load and draw an image onto the canvas from a paste event
+document.onpaste = function(event) {
+  imageInput.value = '';
+  sumResult.innerHTML = '&nbsp;';
+  document.getElementById('warning').style.display = 'inline';
+  context.clearRect(0, 0, canvas.width, canvas.height);
+
+  const item = event.clipboardData.items[0];
+  if (item.type.indexOf("image") === 0) {
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+
+      const img = new Image();
+      img.onload = function() {
+
+        clipImage(img);
+
+        // init
+        imageInput.classList.add('yellow-text');
+        document.getElementById('warning').style.display = 'none';
+        initLockData();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(item.getAsFile());
+  }
+};
+
+// Function to load and draw an image onto the canvas from an input element
+imageInput.onchange = function(event) {
+
+  sumResult.innerHTML = '&nbsp;';
+  document.getElementById('warning').style.display = 'inline';
+  context.clearRect(0, 0, canvas.width, canvas.height);
+
+  const file = event.target.files[0];
+  if (file.type.indexOf("image") === 0) {
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+
+      const img = new Image();
+      img.onload = function() {
+
+        clipImage(img);
+
+        // init
+        imageInput.classList.add('yellow-text');
+        document.getElementById('warning').style.display = 'none';
+        initLockData();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+};
+
+// Function to sum the values of a 7x7 square surrounding a point
+function sumSurroundingSquare(context, x, y, size) {
+  const imageData = context.getImageData(x - size / 2, y - size / 2, size, size);
+  const data = imageData.data;
+  let sum = 0;
+
+  for (let i = 0; i < data.length; i += 4) {
+    sum += data[i] + data[i+1] + data[i+2];
+  }
+
+  return sum;
+}
+
+function pointsBox(x, y, offset) {
+  const points = [];
+
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      const pointX = x + col * (offset+1);
+      const pointY = y + row * (offset-2);
+      points.push({ x: pointX, y: pointY });
+    }
+  }
+
+  return points;
+}
+
+let totalPct;
+
+function drawCircles(x, y, r, context, db, pick) {
+  // console.log(JSON.stringify({x, y, r, context, db, pick}));
+  if('flag' in db[pick]){
+  // Insert the index of the lockRing
+    context.font = '16px Arial';
+    context.textAlign= 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = "yellow";
+    if('lock' in db[pick]){
+      context.fillText(db[pick].lock, x, y);
+    }
+
+    context.beginPath();
+    context.arc(x, y, r, 0, 2 * Math.PI);
+    context.strokeStyle = "yellow";
+    context.stroke();
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const angle = (i * (360 / 16)) * (Math.PI / 180); // Calculate angle in radians
+    const cx = x + r * Math.cos(angle); // X-coordinate of the circle center
+    const cy = y + r * Math.sin(angle); // Y-coordinate of the circle center
+
+    // Draw a circle
+    if('key' in db[pick] && db[pick]['key'].includes(i)){
+      context.beginPath();
+      context.arc(cx, cy, 7, 0, Math.PI * 2);
+      if('flag' in db[pick]){
+        context.fillStyle = "black";
+        context.fill();
+      }
+      context.strokeStyle = "yellow";
+      context.stroke();
+    }
+  }
+}
+
+function analyze(x, y, r, context, fn) {
+  const results = {key:[], pct:[], sum:[]}, sample = [];
+
+  for (let i = 0; i < 32; i++) {
+    const angle = (i * (360 / 32)) * (Math.PI / 180); // Calculate angle in radians
+    const cx = x + r * Math.cos(angle); // X-coordinate of the circle center
+    const cy = y + r * Math.sin(angle); // Y-coordinate of the circle center
+
+    // Calculate the sum in the 7x7 square at the center of the circle
+    sample.push( sumSurroundingSquare(context, cx, cy, 7) );
+  }
+
+  for (let i = 0; i < 32; i+=2) {
+    // Calculate the index of the previous and next major samples with wrap-around
+    const prevIndex = (i + 31) % 32;
+    const nextIndex = (i + 1) % 32;
+
+    // Calculate the delta between the major sample and the average of its neighbors
+    const avg = (sample[prevIndex] + sample[nextIndex]) / 2;
+    const sum = sample[i];
+    const pct = parseInt(100 * sample[i] / avg);
+    totalPct.push(pct);
+
+    results.pct.push(pct);
+    results.sum.push(sum);
+    if(fn({pct,sum})) results.key.push(i / 2);
+  }
+  return results;
+}
+
+let lockRings, pickRings, pickEntrys, solution, count; // global
+function initLockData() {
+  lockRings = [], pickRings = [], pickEntrys = [], solution = [], count = 0;
+
+  const radius = 40,
+    solutionX = 148,
+    centerX = 1405,
+    offset = 112,
+    lockRadius = [205, 168, 135, 105],
+    lockSums = [...new Array(4)].map(() => []),
+    pickSums = [...new Array(12)].map(() => []); 
+    lockX = 960,
+    lockY = 541,
+    lockC = [256, 280].map(radius => sumLockCircumference(context, lockX, lockY, radius)),
+    digiX = 1368,
+    digiY = [458, 407, 357].map((y, i) => 
+        [accumDigipickStems(context, digiX, y), i]
+      ).sort((a, b) => b[0]-a[0]),
+    centerY = 461 + [100, 50, 0][digiY[0][1]],
+    warning = [(lockC[0]/lockC[1]).toFixed(1), (digiY[0][0]/digiY[1][0]).toFixed(1)];
+
+  totalPct = [];
+  lockRadius.forEach((radius, index) => lockSums[index] = 
+    analyze(lockX, lockY, radius, context, e => e.pct < 75));
+
+  // const gap = findLargestDifference(totalPct.sort((a, b) => a-b));
+  if(warning[0] < 10){
+    // const gap = findLargestDifference(totalPct.sort((a, b) => a-b));
+    // sumResult.innerHTML = `gap: ${gap}, cir: ${warning[0]}, digi: ${warning[1]} ` +
+    //   `<br><br><span id=w>WARNING: Lock not found!</span><br><br>`;
+  }
+  // console.log(JSON.stringify({radius, solutionX, centerX, offset, lockRadius, lockSums, pickSums, lockX, lockY, lockC, digiX, digiY, centerY, warning, gap},null,2));
+
+
+  console.log('\nlockSums:');
+  for(let i = 0; i < lockSums.length; i++){
+    console.log(`  [${i}]\{key:${JSON.stringify(lockSums[i].key)},`);
+    console.log(`pct:${JSON.stringify(lockSums[i].pct)}\}`);
+  }
+
+  lockRadius.forEach((radius, index) => 
+    drawCircles(lockX, lockY, radius, context, lockSums, index));
+
+  let pts = pointsBox(centerX, centerY, offset);
+  pts.forEach((pt, index) => pickSums[index] = 
+    analyze(pt.x, pt.y, radius, context, e => e.sum > 12000)); // sjh 256 white * 3 rgb * 4x4 square=12288; 288/48=6
+
+  console.log('\npickSums:');
+  for(let i = 0; i < pickSums.length; i++){
+    console.log(`  [${i}]\{key:${JSON.stringify(pickSums[i].key)},`);
+    console.log(`      pct:${JSON.stringify(pickSums[i].pct)}\}`);
+  }
+
+  pts.forEach((pt, index) => 
+    drawCircles(pt.x, pt.y, radius, context, pickSums, index));
+
+  pickSums.forEach(ring => pickRings.push(ring.key));
+  // while(pickRings.length > 0 && pickRings[pickRings.length - 1].length === 0) pickRings.pop();
+
+  lockSums.forEach(ring => lockRings.push(ring.key));
+  // console.log("pickRings.length=",pickRings.length)
+  // lockRings.length = {0:0, 4:2, 6:2, 9:3, 12:4}[pickRings.length];
+
+  console.log("pickRings=",pickRings);
+  if (digiY[0][1] === 0) {
+    pickRings.length = 4;
+    lockRings.length = 2;
+  } else if (digiY[0][1] === 1) {
+    pickRings.length = 6;
+    lockRings.length = 2;
+  } else if (pickRings.some(arr => arr.length === 0)) {
+    pickRings.length = 9;
+    lockRings.length = 3;
+  } else {
+    pickRings.length = 12;
+    lockRings.length = 4;
+  }
+
+  // note: lock/pick 0 start at 3 o'clock (45°)
+  console.log('\n pick=',JSON.stringify(pickRings));
+  console.log('lock=',JSON.stringify(lockRings));
+
+  function solveLock_grok3(pickRings, lockRings, pickIndex = 0, rotateIndex = 0) { count++;
+      // Base case: no solution at this branch
+      if (pickIndex >= pickRings.length && rotateIndex >= 16) {
+          return null;
+      }
+
+      const currentPickRing = pickRings[pickIndex];
+
+      // Try each lock ring
+      for (let i = 0; i < lockRings.length; i++) {
+          const currentLockRing = lockRings[i];
+          const rotatePickRing = currentPickRing.map(key => (key + rotateIndex) % 16);
+
+          // Check if rotated pick ring matches lock ring
+          if (rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))) {
+              // Apply the pick
+              const newLockRings = lockRings.map((ring, idx) => 
+                  idx === i ? ring.filter(key => !rotatePickRing.includes(key)) : ring
+              );
+              const move = { lock: i, pick: pickIndex, rotate: rotateIndex, key: rotatePickRing };
+
+              // Check if solved
+              if (newLockRings.every(ring => ring.length === 0)) {
+                  return {
+                      solution: [move],
+                      lockRings: newLockRings,
+                      pickRings: pickRings
+                  };
+              }
+
+              // Recurse to next pick
+              if (pickIndex + 1 < pickRings.length) {
+                  const result = solveLock_grok3(pickRings, newLockRings, pickIndex + 1, 0);
+                  if (result) {
+                      return {
+                          solution: [move, ...result.solution],
+                          lockRings: result.lockRings,
+                          pickRings: result.pickRings
+                      };
+                  }
+              }
+          }
+      }
+
+      // Try next rotation
+      if (rotateIndex + 1 < 16) {
+          const result = solveLock_grok3(pickRings, lockRings, pickIndex, rotateIndex + 1);
+          if (result) {
+              return result;
+          }
+      } else if (pickIndex + 1 < pickRings.length) {
+          const result = solveLock_grok3(pickRings, lockRings, pickIndex + 1, 0);
+          if (result) {
+              return result;
+          }
+      }
+
+      return null;
+  }
+
+  // Start the timer
+  let startTime = performance.now();
+
+  // throw ""
+  if(routine.checked == true)  {
+
+    // Example usage with your data
+    // const pickRings = [[4, 10], [10, 12, 14], [0, 4], [10, 12, 13]];
+    // const lockRings = [[3, 5, 7, 15], [6, 8, 9, 10, 12, 14]];
+    // const result = solveLock_grok3(pickRings, lockRings);
+    // if (result) {
+    //     console.log("Solution:", JSON.stringify(result.solution, null, 2));
+    //     console.log("Final Lock Rings:", JSON.stringify(result.lockRings));
+    //     console.log("Pick Rings:", JSON.stringify(result.pickRings));
+    // } else {
+    //     console.log("No solution");
+    // }
+    console.log("grok3");
+    const result = solveLock_grok3(pickRings, lockRings);
+    if (result) {
+      solution  = result.solution;
+      lockRings = result.lockRings;
+      pickRings = result.pickRings;
+    } else {
+      console.log("No solution");
+    } 
+
+
+    // try {
+    //   solveLock(0, 0);
+    // } catch(err){
+    //   console.log(err);
+    // }
+
+  }else{
+
+    pickEntrys = [...new Array(pickRings.length)].map(() => []);
+    for(let pick = 0; pick < pickRings.length; pick++){
+      const currentPickRing = pickRings[pick];
+      for(let lock = 0; lock < lockRings.length; lock++){
+        for(let rotate = 0; rotate < 16; rotate++){
+          const currentLockRing = lockRings[lock];
+          const rotatePickRing  = currentPickRing.map(key => (key + rotate) % 16);
+          if(rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))){
+            pickEntrys[pick].push({lock, pick, rotate, key: rotatePickRing});
+    } } } }
+
+    console.log('\npickEntrys:',JSON.stringify(pickEntrys.map(e => e.length)));
+    for(let i = 0; i < pickEntrys.length; i++){
+      console.log(`  ${JSON.stringify(pickEntrys[i])},`);
+    }
+
+    try {
+      solveLock2(0);
+    } catch(err){
+      console.log(err);
+    }
+  }
+
+  let elapsed = (performance.now() - startTime).toFixed(1);
+  console.log(`solveLock took ${elapsed} milliseconds`);
+
+  console.log(`\nlock/pick 0 start at 3 o'clock (45°), translated on page\ncount: ${count}\nsolution: `);
+  for(let i = 0; i < solution.length; i++){
+    console.log(' ',JSON.stringify(solution[i]));
+  }
+
+  let digiPicks = [...new Array(pickRings.length)].map((e) => e = {flag:0});
+  solution.forEach(e => {
+    digiPicks[e.pick].lock = e.lock;
+    digiPicks[e.pick].key  = e.key;
+  });
+  console.log('\ndigiPicks:');
+  for(let i = 0; i < digiPicks.length; i++){
+    console.log(' ',JSON.stringify(digiPicks[i]));
+  }
+
+  let result = [];
+  digiPicks.forEach((pick,i) => {
+    if('key' in pick) {
+      result.push(pick.lock, pick.key.map(k => (k + 4) % 16).sort((a, b) => a-b));
+    }else{
+      result.push('ø');
+    }
+  });
+
+  if(!result.every(e => e == 'ø'))
+    sumResult.innerHTML += `n: ${count}, ${elapsed} ms, lock,[pins]: ${
+      JSON.stringify(result).replace(/"/g,'').replace(/^\[(.+)\]$/,"$1")
+    }`;
+
+  pts = pointsBox(solutionX, centerY, offset);
+  pts.length = pickRings.length;
+  pts.forEach((pt, pick) => 
+    drawCircles(pt.x, pt.y, radius, context, digiPicks, pick));
+}
+
+function solveLock2(pickIndex) { count++;
+  const currentPickEntry = pickEntrys[pickIndex];
+
+  for (let i = 0; i < currentPickEntry.length; i++) {
+    const entry = currentPickEntry[i];
+    const currentLockRing = lockRings[entry.lock];
+
+    if(entry.key.every(key => currentLockRing.includes(key))){
+      lockRings[entry.lock] = currentLockRing.filter(slot => !entry.key.includes(slot));
+
+      console.log(` Used pick ${pickIndex} rotate ${entry.rotate} to unlock ring ${entry.lock} with keys ${entry.key} lock ${JSON.stringify(lockRings)}`);
+      solution.push(entry);
+
+      if(lockRings.every(ring => ring.length === 0)){
+        console.log(JSON.stringify({solution}));
+        throw `Lock open!`;
+      }
+
+      if(pickIndex + 1 < pickEntrys.length){
+        solveLock2(pickIndex + 1);
+      }
+      // Undo the pick to try other combinations
+      lockRings[entry.lock] = lockRings[entry.lock].concat(entry.key);
+
+      console.log(`*Undo pick ${pickIndex} rotate ${entry.rotate} to unlock ring ${entry.lock} with keys ${entry.key} lock ${JSON.stringify(lockRings)}`);
+      solution.pop();
+    }
+  }
+  if(pickIndex + 1 < pickEntrys.length){
+    solveLock2(pickIndex + 1);
+  }
+}
+
+function solveLock(pickIndex, rotateIndex) { count++;
+  const currentPickRing = pickRings[pickIndex];
+
+  for (let i = 0; i < lockRings.length; i++) {
+    const currentLockRing = lockRings[i];
+    const rotatePickRing  = currentPickRing.map(key => (key + rotateIndex) % 16);
+    // console.log(`lock= ${i}, pick= ${pickIndex}, rotate= ${rotateIndex} [${rotatePickRing}]`);
+
+    if(rotatePickRing.length && rotatePickRing.every(key => currentLockRing.includes(key))){
+      lockRings[i] = currentLockRing.filter(key => !rotatePickRing.includes(key));
+
+      console.log(` Used pick ${pickIndex} rotate ${rotateIndex} to unlock ring ${i} with keys ${rotatePickRing} lock ${JSON.stringify(lockRings)}`);
+      solution.push({lock:i, pick:pickIndex, rotate:rotateIndex, key:rotatePickRing});
+
+      if(lockRings.every(ring => ring.length === 0)){
+        console.log(JSON.stringify({solution}));
+        throw `Lock open!`;
+      }
+
+      if(pickIndex + 1 < pickRings.length){
+        solveLock(pickIndex + 1, 0);  //<---
+      }
+
+      // Undo the pick to try other combinations
+      lockRings[i] = lockRings[i].concat(rotatePickRing);
+
+      console.log(`*Undo pick ${pickIndex} rotate ${rotateIndex} to unlock ring ${i} with keys ${rotatePickRing} lock ${JSON.stringify(lockRings)}`);
+      solution.pop();
+    }
+  }
+
+  if(rotateIndex + 1 < 16){
+    solveLock(pickIndex, rotateIndex + 1);
+  }else{
+    if(pickIndex + 1 < pickRings.length){
+      solveLock(pickIndex + 1, 0);
+    }
+  }
+}
+
+function findLargestDifference(numbers) {
+  if (numbers.length < 2) {
+    // Handle the case where there are not enough numbers.
+    return null;
+  }
+
+  let largestDifference = -Infinity;
+  let result = [];
+
+  for (let i = 0; i < numbers.length - 1; i++) {
+    const currNum = numbers[i];
+    const nextNum = numbers[i + 1];
+    const difference = nextNum - currNum;
+
+    if (difference > largestDifference) {
+      largestDifference = difference;
+      result = [currNum, nextNum];
+    }
+  }
+
+  return result;
+}
+
+function accumDigipickStems(context, x, y){ //console.log(x, y);
+  context.fillStyle = "rgba(255,0,0,1)"; // alphaNormalized
+  const stem = [1,19,44,52,69,93]; // DIIPIK
+  let sum = [0, 0, 0];
+  for(let s = 0; s < stem.length; s++){
+    const imageData = context.getImageData(x + stem[s], y + 1, 1, 18);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i+=4) { 
+      sum[0] += data[i];
+      sum[1] += data[i+1];
+      sum[2] += data[i+2];
+    }
+    // context.fillRect(x + stem[s], y + 1, 1, 18);
+  }
+
+  return sum[0]+sum[1]+sum[2];
+}
+
+function sumLockCircumference(context, x, y, radius) {
+  context.fillStyle = "rgba(255,0,0,1)"; // alphaNormalized
+  let redSum = 0;
+
+  for (let angle = 0; angle < 360; angle++) {
+    const radians = (angle * Math.PI) / 180;
+    const px = x + radius * Math.cos(radians);
+    const py = y + radius * Math.sin(radians);
+
+    const pixel = context.getImageData(px, py, 1, 1).data;
+    redSum += pixel[0]; // Red component (R) at index 0
+    context.fillRect(px, py, 1, 1);
+  }
+
+  return redSum;
+}
+
+</script>
+</body>
+</html>

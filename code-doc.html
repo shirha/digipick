@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <title>Untitled Document.md</title>
+  <style>
+  @import url("https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.9.0-alpha2/katex.min.css");
+
+  body {
+    font-family: Georgia, Cambria, serif;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #373D49;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Source Sans Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 600;
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+  }
+  h1 { font-size: 2em; }
+  h2 { font-size: 1.5em; }
+  h3 { font-size: 1.25em; }
+  a { color: #35D7BB; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: "Ubuntu Mono", Monaco, monospace;
+    background: #F5F7FA;
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+  }
+  pre {
+    background: #F5F7FA;
+    padding: 1em;
+    border-radius: 3px;
+    overflow-x: auto;
+  }
+  .hljs {
+    display: block;
+    overflow-x: auto;
+    padding: 0;
+    color: #333;
+  }
+  pre code { background: none; padding: 0; }
+  blockquote {
+    border-left: 3px solid #A0AABF;
+    padding-left: 1em;
+    margin-left: 0;
+    font-style: italic;
+    color: #666;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  th, td {
+    border: 1px solid #E8E8E8;
+    padding: 0.5em;
+    text-align: left;
+  }
+  th {
+    background: #F5F7FA;
+    font-weight: 600;
+  }
+  #preview .table {
+    width: auto;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+</style>
+</head>
+<body id="preview">
+<h1 class="code-line has-line-data" data-line-start="0" data-line-end="1"><a id="Starfield_Digipick_Solver_indexhtml_Code_Documentation_0"></a>Starfield Digipick Solver (<code>index.html</code>) - Code Documentation</h1>
+<p class="has-line-data" data-line-start="2" data-line-end="3">A standalone, single-file browser utility that solves Starfield digipick locks directly from 16:9 screenshots without external computer vision libraries (such as OpenCV.js).</p>
+<hr />
+<h2 class="code-line has-line-data" data-line-start="6" data-line-end="7"><a id="1_Architecture_Data_Flow_6"></a>1. Architecture &amp; Data Flow</h2>
+<p class="has-line-data" data-line-start="8" data-line-end="9">The application loads a screenshot onto a hidden-overflow <code>1920x1080</code> HTML5 <code>&lt;canvas&gt;</code>, samples pixel brightness around known UI coordinates, solves the ring-and-key puzzle via recursive backtracking, and overlays the visual solution back onto the canvas.</p>
+<pre><code class="has-line-data language-text" data-line-start="11" data-line-end="28">[File Input / Ctrl-V / Clipboard Button]
+                  |
+                  v
+         processImage(file)
+                  |
+                  v
+          clipImage(img)          --&gt; Crops/scales image to 1920x1080 (16:9)
+                  |
+                  v
+          initLockData()
+           |-- detectRings()
+           |    |-- detectDigipickBox()  --&gt; Scans top border to find lock tier &amp; row count
+           |    |-- analyze() (Lock)     --&gt; Finds dark gap slots on concentric lock rings
+           |    +-- analyze() (Picks)    --&gt; Finds bright white pins on candidate pick rings
+           |-- solveLock()               --&gt; Recursive backtracking solver (16 rotations)
+           +-- renderSolution()          --&gt; Outputs text summary &amp; draws solution rings
+</code></pre>
+<hr />
+<h2 class="code-line has-line-data" data-line-start="31" data-line-end="32"><a id="2_Configuration_CONFIG_31"></a>2. Configuration (<code>CONFIG</code>)</h2>
+<p class="has-line-data" data-line-start="33" data-line-end="34">All screen coordinates, radii, and pixel brightness thresholds are calibrated for a <code>1920x1080</code> canvas and centralized in <code>CONFIG</code>:</p>
+<table class="table table-striped table-bordered">
+<thead>
+<tr>
+<th style="text-align:left">Key</th>
+<th style="text-align:left">Value</th>
+<th style="text-align:left">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lockX</code>, <code>lockY</code></td>
+<td style="text-align:left"><code>960</code>, <code>541</code></td>
+<td style="text-align:left">Center pixel coordinates of the concentric lock rings.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lockRadii</code></td>
+<td style="text-align:left"><code>[205, 168, 135, 105]</code></td>
+<td style="text-align:left">Radii (in px) of the 4 possible lock rings, ordered outermost (<code>0</code>) to innermost (<code>3</code>).</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>centerX</code></td>
+<td style="text-align:left"><code>1405</code></td>
+<td style="text-align:left">X-coordinate of the top-left pick ring in the right-hand <code>DIGIPICKS</code> grid.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>solutionX</code></td>
+<td style="text-align:left"><code>148</code></td>
+<td style="text-align:left">X-coordinate of the top-left overlay ring drawn on the left side of the screen.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>offset</code></td>
+<td style="text-align:left"><code>112</code></td>
+<td style="text-align:left">Base spacing (in px) between adjacent pick rings in the 4x3 grid.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pickRadius</code></td>
+<td style="text-align:left"><code>40</code></td>
+<td style="text-align:left">Radius (in px) used to sample candidate picks and draw solution overlays.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>borderX</code></td>
+<td style="text-align:left"><code>1500</code></td>
+<td style="text-align:left">X-coordinate where the top horizontal border of the <code>DIGIPICKS</code> panel is scanned.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>borderScanY</code></td>
+<td style="text-align:left"><code>[335, 465]</code></td>
+<td style="text-align:left">Vertical scan range (<code>[yStart, yEnd]</code>) for detecting the <code>DIGIPICKS</code> box top border.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>borderThreshold</code></td>
+<td style="text-align:left"><code>3000</code></td>
+<td style="text-align:left">Minimum RGB sum across a <code>20x1</code> horizontal strip required to confirm a lock is present.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lockPctThreshold</code></td>
+<td style="text-align:left"><code>75</code></td>
+<td style="text-align:left">Brightness percentage cutoff (<code>&lt; 75%</code> of neighbors) used to identify open slots on lock rings.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pickSumThreshold</code></td>
+<td style="text-align:left"><code>12000</code></td>
+<td style="text-align:left">Minimum <code>7x7</code> RGB sum (<code>&gt; 12000</code>) used to identify active pins on candidate digipicks.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 class="code-line has-line-data" data-line-start="51" data-line-end="52"><a id="3_Core_Functions_51"></a>3. Core Functions</h2>
+<h3 class="code-line has-line-data" data-line-start="53" data-line-end="54"><a id="Image_Loading_Normalization_53"></a>Image Loading &amp; Normalization</h3>
+<ul>
+<li class="has-line-data" data-line-start="55" data-line-end="56"><strong><code>clipImage(img)</code></strong>: Crops the source image to a <code>16:9</code> aspect ratio (centering horizontally for ultrawide screens or vertically for taller screens) and draws it onto the <code>1920x1080</code> canvas.</li>
+<li class="has-line-data" data-line-start="56" data-line-end="57"><strong><code>processImage(file, clearInput = true)</code></strong>: Resets <code>#sumResult</code>, clears the canvas, loads the <code>File</code> or <code>Blob</code> via <code>FileReader</code> into an <code>Image</code>, calls <code>clipImage(img)</code>, hides <code>#warning</code>, and triggers <code>initLockData()</code>.</li>
+<li class="has-line-data" data-line-start="57" data-line-end="59"><strong>Input Event Handlers (<code>document.onpaste</code>, <code>imagePaste.onclick</code>, <code>imageInput.onchange</code>)</strong>: All three input methods (desktop paste, mobile Clipboard API button, and <code>&lt;input type="file"&gt;</code>) route into <code>processImage()</code>.</li>
+</ul>
+<h3 class="code-line has-line-data" data-line-start="59" data-line-end="60"><a id="Computer_Vision_Feature_Extraction_59"></a>Computer Vision &amp; Feature Extraction</h3>
+<ul>
+<li class="has-line-data" data-line-start="61" data-line-end="62"><strong><code>sumSurroundingSquare(context, x, y, size)</code></strong>: Reads a <code>size x size</code> (<code>7x7</code>) pixel block centered at <code>(x, y)</code> and returns the sum of its <code>R + G + B</code> channels.</li>
+<li class="has-line-data" data-line-start="62" data-line-end="63"><strong><code>pointsBox(x, y, offset)</code></strong>: Generates the 12 <code>(x, y)</code> center coordinates for the 4-column x 3-row pick grid (<code>col * (offset + 1)</code>, <code>row * (offset - 2)</code>).</li>
+<li class="has-line-data" data-line-start="63" data-line-end="68"><strong><code>detectDigipickBox(context)</code></strong>: Scans a <code>20px</code>-wide vertical strip at <code>borderX</code> from <code>y = 335</code> to <code>465</code> to find the brightest horizontal line (the top white border of the <code>DIGIPICKS</code> UI panel):
+<ul>
+<li class="has-line-data" data-line-start="64" data-line-end="65"><code>y ~ 448</code> -&gt; <code>tierIndex = 0</code> (1 row of picks: Novice)</li>
+<li class="has-line-data" data-line-start="65" data-line-end="66"><code>y ~ 398</code> -&gt; <code>tierIndex = 1</code> (2 rows of picks: Advanced)</li>
+<li class="has-line-data" data-line-start="66" data-line-end="67"><code>y ~ 348</code> -&gt; <code>tierIndex = 2</code> (3 rows of picks: Expert or Master)</li>
+<li class="has-line-data" data-line-start="67" data-line-end="68">If <code>bestScore &lt; borderThreshold</code>, returns <code>{ found: false }</code>.</li>
+</ul>
+</li>
+<li class="has-line-data" data-line-start="68" data-line-end="69"><strong><code>analyze(x, y, r, context, fn)</code></strong>: Samples 32 evenly spaced points (<code>11.25 deg</code> apart) around a circle of radius <code>r</code>. Even indices (<code>0, 2, ..., 30</code>) represent the 16 angular positions (<code>0</code> = 3 o’clock / <code>45 deg</code> offset, moving clockwise), while odd indices represent spaces between positions. Compares each even sample’s <code>7x7</code> brightness sum against its two odd neighbors (<code>pct = 100 * sum / avg</code>) and collects indices where <code>fn({ pct, sum })</code> returns <code>true</code>.</li>
+<li class="has-line-data" data-line-start="69" data-line-end="75"><strong><code>detectRings(context)</code></strong>: Coordinates lock and pick detection. Calls <code>detectDigipickBox()</code> (rendering <code>WARNING: Lock not found!</code> if missing), computes <code>centerY = 461 + [100, 50, 0][box.tierIndex]</code>, samples <code>lockRadii</code> and <code>pointsBox()</code>, and trims <code>pickRings</code> and <code>lockRings</code> to the detected tier:
+<ul>
+<li class="has-line-data" data-line-start="70" data-line-end="71"><strong>Novice (<code>box.tierIndex === 0</code>):</strong> 4 picks, 2 lock rings.</li>
+<li class="has-line-data" data-line-start="71" data-line-end="72"><strong>Advanced (<code>box.tierIndex === 1</code>):</strong> 6 picks, 2 lock rings.</li>
+<li class="has-line-data" data-line-start="72" data-line-end="73"><strong>Expert (<code>box.tierIndex === 2</code> with empty trailing picks):</strong> 9 picks, 3 lock rings.</li>
+<li class="has-line-data" data-line-start="73" data-line-end="75"><strong>Master (<code>box.tierIndex === 2</code> with all 12 picks populated):</strong> 12 picks, 4 lock rings.</li>
+</ul>
+</li>
+</ul>
+<h3 class="code-line has-line-data" data-line-start="75" data-line-end="76"><a id="Solver_Rendering_75"></a>Solver &amp; Rendering</h3>
+<ul>
+<li class="has-line-data" data-line-start="77" data-line-end="78"><strong><code>solveLock(pickRings, lockRings)</code></strong>: Recursive depth-first backtracking solver. Iterates through each pick, lock ring, and clockwise rotation (<code>0..15</code>), checks whether every pin <code>(key + rotateIndex) % 16</code> fits an open slot on <code>currentLockRing</code>, removes matched slots from a cloned <code>nextLocks</code> array, and recurses until all lock rings are empty. Returns <code>{ solution, count }</code>.</li>
+<li class="has-line-data" data-line-start="78" data-line-end="79"><strong><code>renderSolution(context, solution, pickCount, centerY, count, elapsed)</code></strong>: Maps each pick index to its assigned lock ring and rotated pin positions, formats a text readout in <code>#sumResult</code> (using <code>\u00f8</code> for unused picks and translating 3-o’clock angles to 12-o’clock pin numbers via <code>(k + 4) % 16</code>), and calls <code>drawCircles()</code> along <code>solutionX = 148</code>.</li>
+<li class="has-line-data" data-line-start="79" data-line-end="80"><strong><code>drawCircles(x, y, r, context, db, pick)</code></strong>: Draws yellow debug rings and pin markers on the canvas. When <code>'flag' in db[pick]</code> is set (solution overlays), draws a full outer circle, fills active pin dots in black, and writes the target lock ring index (<code>0</code> to <code>3</code>) in the center.</li>
+<li class="has-line-data" data-line-start="80" data-line-end="82"><strong><code>initLockData()</code></strong>: Top-level entry point called after image load. Runs <code>detectRings()</code>, times <code>solveLock()</code>, displays <code>WARNING: No solution!</code> if <code>solution</code> is empty, and otherwise calls <code>renderSolution()</code>.</li>
+</ul>
+<hr />
+<h2 class="code-line has-line-data" data-line-start="84" data-line-end="85"><a id="4_Coordinate_Angle_Conventions_84"></a>4. Coordinate &amp; Angle Conventions</h2>
+<ul>
+<li class="has-line-data" data-line-start="86" data-line-end="87"><strong>Internal Angle Indexing (<code>0</code> to <code>15</code>):</strong> Index <code>0</code> starts at <code>0</code> radians (3 o’clock), incrementing clockwise by <code>22.5 deg</code> (<code>2 * pi / 16</code> radians) per step.</li>
+<li class="has-line-data" data-line-start="87" data-line-end="88"><strong>Display Pin Indexing (<code>0</code> to <code>15</code>):</strong> Before printing to <code>#sumResult</code>, indices are shifted by <code>(k + 4) % 16</code> so <code>0</code> corresponds to 12 o’clock (top) for easier human reading.</li>
+<li class="has-line-data" data-line-start="88" data-line-end="90"><strong>Lock Ring Indexing (<code>0</code> to <code>3</code>):</strong> <code>0</code> is the outermost ring (<code>R = 205</code>), and <code>3</code> is the innermost ring (<code>R = 105</code>).</li>
+</ul>
+<hr />
+<h2 class="code-line has-line-data" data-line-start="92" data-line-end="93"><a id="5_Usage_92"></a>5. Usage</h2>
+<ol>
+<li class="has-line-data" data-line-start="94" data-line-end="95">Open <code>index.html</code> in a desktop or mobile browser (no local server required).</li>
+<li class="has-line-data" data-line-start="95" data-line-end="99">Load a Starfield digipick screenshot using any of three methods:
+<ul>
+<li class="has-line-data" data-line-start="96" data-line-end="97"><strong>File Picker:</strong> Click <strong>Choose File</strong> and select a saved screenshot.</li>
+<li class="has-line-data" data-line-start="97" data-line-end="98"><strong>Desktop Paste:</strong> Take a full-screen screenshot (<code>PrtScr</code> or <code>Win+Shift+S</code>) and press <code>Ctrl+V</code> or <code>Shift+Insert</code>.</li>
+<li class="has-line-data" data-line-start="98" data-line-end="99"><strong>Mobile Paste:</strong> Tap <strong>Paste Clipboard</strong> and grant clipboard permission when prompted.</li>
+</ul>
+</li>
+<li class="has-line-data" data-line-start="99" data-line-end="104">Read the solution on the left side of the canvas:
+<ul>
+<li class="has-line-data" data-line-start="100" data-line-end="101">The number inside each pick circle (<code>0</code> to <code>3</code>) tells you which lock ring (<code>0</code> = outermost) that pick solves.</li>
+<li class="has-line-data" data-line-start="101" data-line-end="102">The black dots on each circle show the exact rotated pin positions to align before slotting the pick.</li>
+<li class="has-line-data" data-line-start="102" data-line-end="104">Picks without a center number (<code>\u00f8</code> in the text summary) are unused decoys.</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h2 class="code-line has-line-data" data-line-start="106" data-line-end="107"><a id="6_Troubleshooting_106"></a>6. Troubleshooting</h2>
+<ul>
+<li class="has-line-data" data-line-start="108" data-line-end="109"><strong><code>WARNING: Lock not found!</code></strong>: The image does not contain a recognizable <code>DIGIPICKS</code> UI border at the expected 16:9 coordinates. Ensure the screenshot was captured full-screen in Starfield without cropping the margins.</li>
+<li class="has-line-data" data-line-start="109" data-line-end="110"><strong><code>WARNING: No solution!</code></strong>: A border was detected, but no combination of picks cleared all lock rings. This happens if the screenshot was taken after some picks were already slotted, if a bright background object triggered a false border match, or if picks were highlighted/moved off their default grid centers.</li>
+<li class="has-line-data" data-line-start="110" data-line-end="111"><strong>Wrong lock tier detected (e.g., Expert treated as Master):</strong> Check the browser console (<code>F12</code>) for <code>DIGIPICKS border y=... score=...</code>. If the score is below <code>3000</code> or a false positive occurs on bright scenes, adjust <code>borderThreshold</code> (such as <code>5000</code> to <code>8000</code>) in <code>CONFIG</code>.</li>
+<li class="has-line-data" data-line-start="111" data-line-end="112"><strong>Ultrawide (21:9 / 32:9) or 16:10 screenshots:</strong> <code>clipImage()</code> automatically center-crops any aspect ratio to 16:9 before sampling. If Starfield’s HUD scales differently at your resolution, inspect the yellow debug rings drawn on the canvas and tweak <code>lockX</code>, <code>lockY</code>, <code>lockRadii</code>, or <code>centerX</code> in <code>CONFIG</code>.</li>
+<li class="has-line-data" data-line-start="112" data-line-end="113"><strong>Garbled <code>\u00f8</code> or degree characters:</strong> Always save <code>index.html</code> and <code>code-doc.md</code> as <strong>UTF-8</strong> (in Sublime Text: <strong>File &gt; Save with Encoding &gt; UTF-8</strong>).</li>
+</ul>
+
+</body>
+</html>

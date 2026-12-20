@@ -57,9 +57,10 @@ const CONFIG = {
   solutionX: 148,
   offset: 112,
   pickRadius: 40,
-  borderX: 1500,
-  borderScanY: [335, 465],
-  borderThreshold: 3000,
+  borderX: 1400,
+  borderWidth: 400,
+  borderTierY: [444, 394, 343],
+  borderThreshold: 50000,
   lockPctThreshold: 75,
   pickSumThreshold: 12000
 };
@@ -371,23 +372,21 @@ function initLockData() {
 }
 
 function detectDigipickBox(context) {
-  const { borderX, borderScanY, borderThreshold } = CONFIG;
-  const [yStart, yEnd] = borderScanY, width = 20;
-  const data = context.getImageData(borderX, yStart, width, yEnd - yStart).data;
-  let bestY = yStart, bestScore = 0;
-  for (let y = 0; y < yEnd - yStart; y++) {
-    let rowSum = 0;
-    for (let x = 0; x < width; x++) {
-      const idx = (y * width + x) * 4;
-      rowSum += data[idx] + data[idx + 1] + data[idx + 2];
-    }
-    if (rowSum > bestScore) { bestScore = rowSum; bestY = yStart + y; }
-  }
-  console.log('DIGIPICKS border y=', bestY, 'score=', bestScore);
-  if (bestScore < borderThreshold) return { found: false };
-  const tierY = [448, 398, 348];
-  const tierIndex = tierY.reduce((bestIdx, y, i) => Math.abs(y - bestY) < Math.abs(tierY[bestIdx] - bestY) ? i : bestIdx, 0);
-  return { found: true, tierIndex, bestY, bestScore };
+  const { borderX, borderWidth, borderTierY, borderThreshold } = CONFIG;
+  const scores = borderTierY.map(y => {
+    const data = context.getImageData(borderX, y, borderWidth, 1).data;
+    let sum = 0;
+
+    for (let i = 0; i < data.length; i += 4)
+      sum += data[i] + data[i + 1] + data[i + 2];
+
+    return sum;
+  });
+  const tierIndex = scores.indexOf(Math.max(...scores));
+  const bestScore = scores[tierIndex];
+  const response = { found: bestScore >= borderThreshold, tierIndex, bestY: borderTierY[tierIndex], bestScore };
+  console.log('DIGIPICKS scores=', ...scores, response);
+  return response;
 }
 
 </script>
